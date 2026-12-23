@@ -99,3 +99,10 @@ vault kv patch -mount="kv" "observability/datakit/hk-commercial" \
 pnpm install
 pnpm run check
 ```
+
+## License
+
+`MIT AND LicenseRef-MITNC-1.0`
+
+- Primary license: [MIT](LICENSE)
+- Supplemental addendum: [LICENSE-MITNC-1.0](LICENSE-MITNC-1.0) (NO CLAUDE License / `MITNC-1.0`, referencing <https://github.com/the-shop/mitnc>; applies to Shipyard Products original works and modifications only while preserving upstream/third-party notices).
