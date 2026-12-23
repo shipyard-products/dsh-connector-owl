@@ -30,12 +30,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ai-workspace-lab/dsh-connector-owl.git"
+    "url": "git+https://github.com/shipyard-products/dsh-connector-owl.git"
   },
   "bugs": {
-    "url": "https://github.com/ai-workspace-lab/dsh-connector-owl/issues"
+    "url": "https://github.com/shipyard-products/dsh-connector-owl/issues"
   },
-  "homepage": "https://github.com/ai-workspace-lab/dsh-connector-owl#readme",
+  "homepage": "https://github.com/shipyard-products/dsh-connector-owl",
   "dsh": {
     "builtIn": false,
     "client": {
