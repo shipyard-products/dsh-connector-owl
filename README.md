@@ -8,7 +8,9 @@ Run guarded, read-only Guance Owl diagnostics through a standalone DSH connector
 
 ## Showcase
 
-**NEED_SCREENSHOT** — capture 1–3 real XWorkmate UI screenshots using synthetic data. Use a light theme, 16:9 or 16:10 framing, and remove keys, tokens, cookies, private addresses and personal identifiers. See [the capture checklist](docs/screenshots/README.md).
+![Owl connector and tool inventory](./docs/screenshots/overview.png)
+
+XWorkmate.app runtime · Cloud-Web · isolated demo profile with simulated status data.
 
 ## Features
 

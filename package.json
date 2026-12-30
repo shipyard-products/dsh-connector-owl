@@ -1,6 +1,6 @@
 {
   "name": "@ai-workspace-lab/dsh-connector-owl",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Optional standalone Guance Owl (观测云 Owl) connector plugin for DeepSeek Harness (dsh) and XWorkmate, featuring Vault KV v2 credential resolution, read-only Owl CLI wrapper with owl-diagnostics DQL guards, and stdio MCP server.",
   "license": "Apache-2.0 AND LicenseRef-MITNC-1.0",
   "type": "module",
@@ -27,7 +27,8 @@
     "docs/screenshots",
     "docs/dshmarket-entry.json",
     "LICENSE-MITNC-1.0",
-    "NOTICE"
+    "NOTICE",
+    "docs/screenshots/overview.png"
   ],
   "publishConfig": {
     "access": "public"

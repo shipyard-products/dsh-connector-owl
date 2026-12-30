@@ -8,7 +8,9 @@ Run guarded, read-only Guance Owl diagnostics through a standalone DSH connector
 
 ## 插件展示
 
-**NEED_SCREENSHOT** — 请使用合成数据拍摄 1–3 张真实 XWorkmate UI 截图。使用浅色主题、16:9 或 16:10 画幅，并清除密钥、Token、Cookie、内网地址和个人标识。详见[截图清单](docs/screenshots/README.md)。
+![Owl 连接器与工具清单](./docs/screenshots/overview.png)
+
+XWorkmate.app 内置运行时 · Cloud-Web · 隔离演示环境，状态来自模拟数据。
 
 ## 插件特性
 
