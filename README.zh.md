@@ -1,29 +1,56 @@
+[English](./README.md) | [简体中文](./README.zh.md)
+
 # @ai-workspace-lab/dsh-connector-owl
 
-适用于 **DeepSeek Harness (`dsh`)** 与 **XWorkmate** 的独立可选 **观测云 Owl (Guance Owl)** 连接器插件。
+![XWorkmate v1.2.7](https://img.shields.io/badge/XWorkmate-v1.2.7-1455aa) ![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-1455aa) ![Apache-2.0 AND MITNC-1.0](https://img.shields.io/badge/License-Apache--2.0%20AND%20MITNC--1.0-087554) ![No-Anthropic](https://img.shields.io/badge/No--Anthropic-087554) ![Desktop / Cloud-Web](https://img.shields.io/badge/Desktop-Cloud--Web-485569)
 
-## 核心能力
+Run guarded, read-only Guance Owl diagnostics through a standalone DSH connector.
 
-- **独立可选插件契约**：对其他 `@ai-workspace-lab/*` 可选插件零硬依赖，严格通过 `ctx.inject(...)` 可选绑定 `connectors`、`credentials`、`tools` 与 `webServer`。
-- **Vault Server KV v2 集成 (`src/vault-kv.ts`)**：
-  - 从 `vault-server` 连接器及 `connectors/vault-server` 凭据（支持 `api-key` 与 `grant`）读取 Vault 连接配置。
-  - 从标准路径 `kv/observability/datakit/<workspace>`（默认 `hk-commercial`，或设置 `vaultScope` 时为 `kv/<scope>/observability/datakit/<workspace>`）读取 Owl 凭据（映射为 `<baseUrl>/v1/<mount>/data/<subpath>`）。
-  - 强制校验 HTTPS（仅允许本地回环 `127.0.0.1` / `localhost` 用于测试）。
-  - 严禁在 Vault 或缓存中保存 `OWL_TEMP_CODE`；绝不通过 CLI `argv` 传递 Token，仅通过干净子进程 `env` 注入 `OWL_REGISTRY_ENDPOINT` 与 `OWL_TOKEN`，并在所有输出和错误中执行脱敏。
-- **Owl CLI 封装与 `owl-diagnostics` 规则校验 (`src/owl-cli.ts`)**：
-  - 提供 `detectOwlCli`、`syncTools`、`listTools`、`listCategories`、`showTool`、`execReadonly`、`listDataFiles`、`showDataFile`。
-  - 默认严格执行 15 个只读工具白名单，拒绝未授权写操作工具。
-  - 强制要求 13 位毫秒级 `start_time` / `end_time`，限制时间跨度 `0 < end_time - start_time <= 7 * 86400_000`，并在提供绝对时间范围时拦截 DQL 内联相对窗口（如 `[5m]`，PromQL 指标除外）。
-  - 解析 `owl exec` 返回的 JSON `success` 与 `error` 字段，即使进程退出码为 `0` 也将 `success === false` 判定为失败。
-  - 提供 `saveOwlMarkdownReport(dir, report)`，在 `./owl-reports/` 下生成脱敏后的标准诊断 Markdown 报告。
-- **标准 MCP 适配器 (`src/mcp-server.ts`)**：
-  - 实现 JSON-RPC 2.0（`initialize`、`notifications/initialized`、`tools/list`、`tools/call`）与 `startStdioMcpServer()` 标准输入输出循环，暴露 `owl_sync`、`owl_list`、`owl_show`、`owl_exec_readonly`、`owl_data_show` 供本地 Gemini / Codex CLI 接入。
-- **桌面鉴权路由与在线配置 (`src/routes.ts`, `src/config-store.ts`)**：
-  - 提供受 `webServer.verifyDesktop` 保护的 `GET /plugins/connector-owl/status`、`POST /plugins/connector-owl/sync` 以及 `GET` / `POST /plugins/connector-owl/config`，全程零 Token 泄露；非敏感配置持久化至 `$DSH_HOME/storages/connector-owl.json`，直连 `OWL_TOKEN` 仅加密存储于 `dsh-credentials` (`connectors/guance-owl`)。
+## 插件展示
 
-## 开发与校验
+![Owl 连接器与工具清单](./docs/screenshots/overview.png)
 
-```bash
-pnpm install
-pnpm run check
+XWorkmate.app 内置运行时 · Cloud-Web · 隔离演示环境，状态来自模拟数据。
+
+## 插件特性
+
+- Connect to Guance Owl through a standalone optional DSH plugin and standard MCP adapter.
+- Resolve Owl credentials from Vault KV v2 and keep tokens out of plaintext configuration and command arguments.
+- Apply a read-only tool allowlist and time-window validation to diagnostic queries.
+- Redact credentials from status and error output; permit local HTTP only for loopback testing.
+
+## 安装与启用
+
+```sh
+dsh plugin add @ai-workspace-lab/dsh-connector-owl
 ```
+
+在 DSH Market（`dshmarket`）搜索 `@ai-workspace-lab/dsh-connector-owl`，安装到当前配置并启用。
+
+最小 `cordis.patch.yml` 注册示例：
+
+```yaml
+- insert:
+    - id: connector-owl
+      name: '@ai-workspace-lab/dsh-connector-owl'
+```
+
+通过 DSH 凭据库或宿主 Vault 集成配置凭据，不要在补丁文件中填写秘密值。
+
+## 兼容性
+
+| 组件 | 目标 |
+| --- | --- |
+| DSH | 0.4.0-rc.1 |
+| XWorkmate | v1.2.7 |
+| Node.js | ≥22 |
+| Desktop | 通过 DSH 宿主支持 |
+| Cloud-Web | Desktop host routes are protected with verifyDesktop. Cloud-Web depends on host route availability and is not independently validated. |
+
+## 协议与合规
+
+项目原创作品许可为 **Apache-2.0 AND LicenseRef-MITNC-1.0**（[Apache-2.0](./LICENSE) 与 [MITNC-1.0](./LICENSE-MITNC-1.0)）。MITNC 对 Anthropic 及其定义的关联用途增加来源可见限制，因此组合条款不属于 OSI 认可的开源许可。第三方组件继续适用其原始许可和声明。本插件不依赖 Anthropic SDK 或模型。
+
+## 关于 XWorkmate
+
+本插件是面向 DSH 0.4.0-rc.1 的可选 XWorkmate v1.2.7 扩展。本项目原创作品采用 Apache-2.0 AND LicenseRef-MITNC-1.0；MITNC 附加条款限制 Anthropic 及其定义的关联用途，因此组合许可属于带来源可见限制的许可，不应描述为 OSI 认可的开源许可。第三方组件继续适用各自的许可与声明。插件面向 XWorkmate Desktop 与 Cloud-Web；Cloud-Web 需要具备上文所述的宿主路由支持。本插件不依赖 Anthropic SDK 或模型。参见 [XWorkmate 官网](https://xworktech.com/products/xworkmate/)。
