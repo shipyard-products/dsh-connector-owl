@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import type { OwlConfigView, OwlStatusResponse, OwlSyncResponse } from '../types.js'
+import { en, zh, type OwlLocaleKey } from './locales.js'
 
 const STATUS_ENDPOINT = '/plugins/connector-owl/status'
 const SYNC_ENDPOINT = '/plugins/connector-owl/sync'
@@ -9,6 +10,13 @@ export interface OwlStatusCardProps {
   readonly initialStatus?: OwlStatusResponse | null
   readonly defaultConfigOpen?: boolean
   readonly fetchFn?: typeof fetch
+  readonly t?: (key: OwlLocaleKey, values?: Record<string, string | number>) => string
+}
+
+const defaultT = (key: OwlLocaleKey, values?: Record<string, string | number>) => {
+  let value: string = zh[key] ?? en[key]
+  for (const [name, replacement] of Object.entries(values ?? {})) value = value.replaceAll(`{${name}}`, String(replacement))
+  return value
 }
 
 interface OwlConfigDraft {
@@ -66,7 +74,7 @@ async function requestJson<T>(
 }
 
 function formatSyncTimestamp(iso: string | undefined): string {
-  if (!iso) return '尚未同步'
+  if (!iso) return defaultT('neverSynced')
   try {
     const parsed = new Date(iso)
     if (Number.isNaN(parsed.getTime())) return iso
@@ -98,6 +106,7 @@ export function OwlStatusCard({
   initialStatus,
   defaultConfigOpen = false,
   fetchFn,
+  t = defaultT,
 }: OwlStatusCardProps): ReactElement {
   const [status, setStatus] = useState<OwlStatusResponse | null>(initialStatus ?? null)
   const [loading, setLoading] = useState<boolean>(initialStatus === undefined)
@@ -107,6 +116,8 @@ export function OwlStatusCard({
   const [draft, setDraft] = useState<OwlConfigDraft>(() => draftFromStatus(initialStatus ?? null))
   const [syncNotice, setSyncNotice] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const tRef = useRef(t)
+  tRef.current = t
 
   const loadStatus = useCallback(async () => {
     setLoading(true)
@@ -120,7 +131,7 @@ export function OwlStatusCard({
       }))
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
-      setErrorMessage(scrubClientErrorText(msg))
+      setErrorMessage(tRef.current('requestFailed', { error: scrubClientErrorText(msg) }))
     } finally {
       setLoading(false)
     }
@@ -178,15 +189,15 @@ export function OwlStatusCard({
         )
         setStatus(payload.status)
         setDraft(draftFromStatus(payload.status, payload.config))
-        setSyncNotice('Owl 配置已保存（Token 仅写入 DSH 加密凭据存储，不落明文文件）')
+        setSyncNotice(t('saved'))
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error)
-        setErrorMessage(scrubClientErrorText(msg))
+        setErrorMessage(t('requestFailed', { error: scrubClientErrorText(msg) }))
       } finally {
         setSavingConfig(false)
       }
     },
-    [draft, fetchFn],
+    [draft, fetchFn, t],
   )
 
   const handleClearDirectToken = useCallback(async () => {
@@ -215,14 +226,14 @@ export function OwlStatusCard({
       )
       setStatus(payload.status)
       setDraft(draftFromStatus(payload.status, payload.config))
-      setSyncNotice('已清除直连 OWL_TOKEN 凭据')
+      setSyncNotice(t('cleared'))
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
-      setErrorMessage(scrubClientErrorText(msg))
+      setErrorMessage(t('requestFailed', { error: scrubClientErrorText(msg) }))
     } finally {
       setSavingConfig(false)
     }
-  }, [draft, fetchFn])
+  }, [draft, fetchFn, t])
 
   const handleSync = useCallback(async () => {
     setSyncing(true)
@@ -252,10 +263,10 @@ export function OwlStatusCard({
           lastSyncedAt: result.syncedAt,
         }))
       }
-      setSyncNotice(`同步完成：已缓存 ${result.syncedCount} 个只读工具`)
+      setSyncNotice(t('synced', { count: result.syncedCount }))
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
-      setErrorMessage(scrubClientErrorText(msg))
+      setErrorMessage(t('syncFailed', { error: scrubClientErrorText(msg) }))
       try {
         const refreshed = await requestJson<OwlStatusResponse>(
           STATUS_ENDPOINT,
@@ -269,7 +280,7 @@ export function OwlStatusCard({
     } finally {
       setSyncing(false)
     }
-  }, [fetchFn])
+  }, [fetchFn, t])
 
   useEffect(() => {
     if (initialStatus !== undefined) {
@@ -283,35 +294,35 @@ export function OwlStatusCard({
   const cliLabel =
     status === null
       ? loading
-        ? '检测中…'
-        : '状态未知'
+        ? t('cliLoading')
+        : t('cliUnknown')
       : status.owlCliDetected
         ? status.owlVersion
-          ? `owl CLI 已就绪 (${status.owlVersion})`
-          : 'owl CLI 已就绪'
-        : '未检测到 owl CLI'
+          ? t('cliReadyVersion', { version: status.owlVersion })
+          : t('cliReady')
+        : t('cliMissing')
 
   const vaultTone =
     status === null ? 'muted' : status.vaultConfigured ? 'success' : 'warning'
   const vaultBadgeLabel =
     status === null
-      ? '待检查'
+      ? t('vaultChecking')
       : status.vaultConfigured
-        ? 'Vault 已连接'
-        : 'Vault 未配置'
+        ? t('vaultConnected')
+        : t('vaultMissing')
 
   const credsReady = status?.credentialsReady === true
   const credsTone = status === null ? 'muted' : credsReady ? 'success' : 'warning'
   const credsLabel =
     status === null
-      ? '待检查'
+      ? t('vaultChecking')
       : credsReady
         ? status.credentialSource === 'connector'
-          ? '已就绪 (直连凭据)'
+          ? t('credConnector')
           : status.credentialSource === 'cli-profile'
-            ? '已就绪 (本机 Owl Profile / DPoP)'
-            : '已就绪 (Vault KV v2)'
-        : '未就绪'
+            ? t('credProfile')
+            : t('credVault')
+        : t('credMissing')
 
   return (
     <article
@@ -321,7 +332,7 @@ export function OwlStatusCard({
     >
       <header className="owl-card-header">
         <div className="owl-card-title-group">
-          <h3 className="owl-card-title">观测云 Owl 连接器</h3>
+          <h3 className="owl-card-title">{t('title')}</h3>
           <span className="owl-card-pkg">@ai-workspace-lab/dsh-connector-owl</span>
         </div>
         <span className="owl-pill" data-tone={cliTone} data-owl-cli-pill="true">
@@ -332,7 +343,7 @@ export function OwlStatusCard({
 
       <div className="owl-meta-list">
         <div className="owl-meta-row">
-          <span className="owl-meta-label">Vault 状态</span>
+          <span className="owl-meta-label">{t('vaultStatus')}</span>
           <span className="owl-pill" data-tone={vaultTone} data-owl-vault-badge="true">
             <span className="owl-pill-dot" aria-hidden="true" />
             <span>{vaultBadgeLabel}</span>
@@ -340,7 +351,7 @@ export function OwlStatusCard({
         </div>
 
         <div className="owl-meta-row">
-          <span className="owl-meta-label">Owl 凭据</span>
+          <span className="owl-meta-label">{t('credentials')}</span>
           <span className="owl-pill" data-tone={credsTone} data-owl-creds-badge="true">
             <span className="owl-pill-dot" aria-hidden="true" />
             <span>{credsLabel}</span>
@@ -348,14 +359,14 @@ export function OwlStatusCard({
         </div>
 
         <div className="owl-meta-row">
-          <span className="owl-meta-label">Vault KV v2 路径</span>
+          <span className="owl-meta-label">{t('vaultPath')}</span>
           <code className="owl-code" data-owl-vault-path="true">
             {status?.vaultPath || '—'}
           </code>
         </div>
 
         <div className="owl-meta-row">
-          <span className="owl-meta-label">已缓存工具</span>
+          <span className="owl-meta-label">{t('cachedTools')}</span>
           <span className="owl-meta-value" data-owl-cached-count="true">
             {status?.cachedToolsCount ?? 0}
           </span>
@@ -363,14 +374,14 @@ export function OwlStatusCard({
 
         {status?.endpointHost && (
           <div className="owl-meta-row">
-            <span className="owl-meta-label">观测云 Endpoint</span>
+            <span className="owl-meta-label">{t('endpoint')}</span>
             <span className="owl-meta-value">{status.endpointHost}</span>
           </div>
         )}
 
         {status?.lastSyncedAt && (
           <div className="owl-meta-row">
-            <span className="owl-meta-label">上次同步</span>
+            <span className="owl-meta-label">{t('lastSync')}</span>
             <span className="owl-meta-value">{formatSyncTimestamp(status.lastSyncedAt)}</span>
           </div>
         )}
@@ -380,19 +391,19 @@ export function OwlStatusCard({
         <form className="owl-config-panel" data-owl-config-form="true" onSubmit={(e) => void handleSaveConfig(e)}>
           <div className="owl-config-grid">
             <label className="owl-field">
-              <span className="owl-field-label">owl CLI 路径</span>
+              <span className="owl-field-label">{t('cliPath')}</span>
               <input
                 type="text"
                 className="owl-input"
                 data-owl-input="owl-binary"
-                placeholder="owl 或 ~/.local/bin/owl"
+                placeholder={t('cliPlaceholder')}
                 value={draft.owlBinary}
                 onChange={(e) => setDraft((prev) => ({ ...prev, owlBinary: e.target.value }))}
               />
             </label>
 
             <label className="owl-field">
-              <span className="owl-field-label">Vault KV v2 路径</span>
+              <span className="owl-field-label">{t('vaultPath')}</span>
               <input
                 type="text"
                 className="owl-input"
@@ -404,7 +415,7 @@ export function OwlStatusCard({
             </label>
 
             <label className="owl-field">
-              <span className="owl-field-label">Vault 地址（可选覆写）</span>
+              <span className="owl-field-label">{t('vaultAddress')}</span>
               <input
                 type="url"
                 className="owl-input"
@@ -416,7 +427,7 @@ export function OwlStatusCard({
             </label>
 
             <label className="owl-field">
-              <span className="owl-field-label">观测云 Owl Endpoint</span>
+              <span className="owl-field-label">{t('owlEndpoint')}</span>
               <input
                 type="url"
                 className="owl-input"
@@ -429,14 +440,14 @@ export function OwlStatusCard({
 
             <label className="owl-field owl-field-full">
               <span className="owl-field-label">
-                OWL_TOKEN（直连加密保存，{status?.directTokenConfigured ? '已保存，留空不修改' : '未设置'}）
+                {t('directToken')} · {status?.directTokenConfigured ? t('tokenSaved') : t('tokenUnset')}
               </span>
               <div className="owl-token-row">
                 <input
                   type="password"
                   className="owl-input"
                   data-owl-input="owl-token"
-                  placeholder={status?.directTokenConfigured ? '••••••••（留空保持不变）' : '输入长期 OWL_TOKEN'}
+                  placeholder={status?.directTokenConfigured ? '••••••••' : t('tokenPlaceholder')}
                   value={draft.owlToken}
                   onChange={(e) => setDraft((prev) => ({ ...prev, owlToken: e.target.value }))}
                 />
@@ -448,14 +459,14 @@ export function OwlStatusCard({
                     disabled={savingConfig}
                     onClick={() => void handleClearDirectToken()}
                   >
-                    清除凭据
+                    {t('clearCredential')}
                   </button>
                 )}
               </div>
             </label>
 
             <label className="owl-field">
-              <span className="owl-field-label">报告输出目录</span>
+              <span className="owl-field-label">{t('reportsDir')}</span>
               <input
                 type="text"
                 className="owl-input"
@@ -467,7 +478,7 @@ export function OwlStatusCard({
             </label>
 
             <label className="owl-field">
-              <span className="owl-field-label">执行超时 (ms)</span>
+              <span className="owl-field-label">{t('timeout')}</span>
               <input
                 type="number"
                 className="owl-input"
@@ -482,16 +493,23 @@ export function OwlStatusCard({
 
           <div className="owl-help-box">
             <p>
-              <strong>如何获取 OWL_TOKEN：</strong>观测云 Studio → 集成 / AI / Owl CLI 获取
-              <code>OWL_REGISTRY_ENDPOINT</code> 与一次性 <code>OWL_TEMP_CODE</code>（30 分钟有效），在本机执行{' '}
-              <code>owl login --dpop</code>（或 <code>owl profile add</code>）换取长期 Token。
+              <strong>{t('howToToken')}</strong>
+              {t('tokenHelp')}
+              <code>OWL_REGISTRY_ENDPOINT</code>
+              {t('tokenHelpAnd')}
+              <code>OWL_TEMP_CODE</code>
+              {t('tokenHelpRun')}
+              <code>owl login --dpop</code>
+              {t('tokenHelpOr')}
+              <code>owl profile add</code>
+              {t('tokenHelpEnd')}
             </p>
             <p>
-              写入共享 Vault：
+              {t('vaultHelp')}
               <code>
                 vault kv patch -mount="kv" "observability/datakit/hk-commercial" OWL_REGISTRY_ENDPOINT="..." OWL_TOKEN="..."
               </code>
-              ，或直接填入上方表单保存至 DSH 加密凭据。
+              {t('directHelp')}
             </p>
           </div>
 
@@ -502,7 +520,7 @@ export function OwlStatusCard({
               disabled={savingConfig}
               onClick={() => setConfigOpen(false)}
             >
-              收起
+              {t('collapse')}
             </button>
             <button
               type="submit"
@@ -510,7 +528,7 @@ export function OwlStatusCard({
               data-owl-action="save-config"
               disabled={savingConfig}
             >
-              {savingConfig ? '保存中…' : '保存配置'}
+              {t(savingConfig ? 'saving' : 'save')}
             </button>
           </div>
         </form>
@@ -540,7 +558,7 @@ export function OwlStatusCard({
           disabled={loading || syncing || savingConfig}
           onClick={() => void loadStatus()}
         >
-          {loading ? '刷新中…' : '刷新'}
+          {t(loading ? 'refreshing' : 'refresh')}
         </button>
         <button
           type="button"
@@ -549,7 +567,7 @@ export function OwlStatusCard({
           disabled={loading || syncing || savingConfig}
           onClick={() => void openConfigPanel()}
         >
-          {configOpen ? '收起配置' : '配置'}
+          {t(configOpen ? 'collapseConfig' : 'configure')}
         </button>
         <button
           type="button"
@@ -558,7 +576,7 @@ export function OwlStatusCard({
           disabled={loading || syncing || savingConfig}
           onClick={() => void handleSync()}
         >
-          {syncing ? '同步中…' : '同步 Owl 目录'}
+          {t(syncing ? 'syncing' : 'sync')}
         </button>
       </footer>
     </article>
