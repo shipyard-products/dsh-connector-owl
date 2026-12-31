@@ -4,6 +4,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import * as clientPlugin from '../src/client/index.js'
 import { OwlStatusCard } from '../src/client/OwlStatusCard.js'
+import { en } from '../src/client/locales.js'
 
 describe('dsh-connector-owl client UI', () => {
   it('renders OwlStatusCard SSR HTML with Vault path, CLI status, cached count, and action buttons', () => {
@@ -64,7 +65,7 @@ describe('dsh-connector-owl client UI', () => {
   })
 
   it('mounts clientPlugin in a real Cordis Context with MockSlots and registers bot-team.status-cards', async () => {
-    expect(clientPlugin.inject).toEqual(['slots'])
+    expect(clientPlugin.inject).toEqual(['slots', 'locale'])
 
     const ctx = new Context()
     const registered: Array<{
@@ -90,7 +91,25 @@ describe('dsh-connector-owl client UI', () => {
       }
     }
 
+    class MockLocale extends Service {
+      active = 'zh'
+      dicts = new Map<string, Record<string, string>>()
+      listeners = new Set<() => void>()
+      constructor(c: Context) { super(c, 'locale') }
+      register(ns: string, locale: string, dict: Record<string, string>) {
+        this.dicts.set(`${ns}:${locale}`, dict)
+        return () => this.dicts.delete(`${ns}:${locale}`)
+      }
+      bind(ns: string) {
+        return (key: string) => this.dicts.get(`${ns}:${this.active}`)?.[key] ?? key
+      }
+      subscribe(listener: () => void) { this.listeners.add(listener); return () => this.listeners.delete(listener) }
+      getSnapshot() { return { active: this.active } }
+    }
+
     ctx.plugin(MockSlots)
+    ctx.plugin(MockLocale)
+
     ctx.plugin(clientPlugin)
     await new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -102,9 +121,56 @@ describe('dsh-connector-owl client UI', () => {
     expect(entry).toBeDefined()
     expect(entry?.options.order).toBe(20)
 
-    const rendered = renderToStaticMarkup(entry!.component({})!)
+    const rendered = renderToStaticMarkup(createElement(entry!.component, {}))
     expect(rendered).toContain('观测云 Owl 连接器')
     expect(rendered).toContain('同步 Owl 目录')
+    const locale = ctx.get('locale') as unknown as MockLocale
+    locale.active = 'en'
+    const renderedEn = renderToStaticMarkup(createElement(entry!.component, {}))
+    expect(renderedEn).toContain('Guance Owl connector')
+    expect(renderedEn).toContain('Sync Owl catalog')
+  })
+
+  it('renders localized help box without duplicated text in zh and en', () => {
+    const zhHtml = renderToStaticMarkup(
+      createElement(OwlStatusCard, {
+        initialStatus: {
+          owlCliDetected: false,
+          vaultConfigured: true,
+          vaultPath: 'kv/observability/datakit/hk-commercial',
+          credentialsReady: false,
+          credentialSource: 'none',
+          cachedToolsCount: 0,
+        },
+        defaultConfigOpen: true,
+      }),
+    )
+    expect(zhHtml.match(/OWL_TEMP_CODE/g)).toHaveLength(1)
+    expect(zhHtml).toContain('owl login --dpop')
+    expect(zhHtml).toContain('换取长期 Token。')
+
+    const enHtml = renderToStaticMarkup(
+      createElement(OwlStatusCard, {
+        initialStatus: {
+          owlCliDetected: false,
+          vaultConfigured: true,
+          vaultPath: 'kv/observability/datakit/hk-commercial',
+          credentialsReady: false,
+          credentialSource: 'none',
+          cachedToolsCount: 0,
+        },
+        defaultConfigOpen: true,
+        t: (key, values) => {
+          let value: string = en[key]
+          for (const [name, replacement] of Object.entries(values ?? {})) value = value.replaceAll(`{${name}}`, String(replacement))
+          return value
+        },
+      }),
+    )
+    expect(enHtml.match(/OWL_TEMP_CODE/g)).toHaveLength(1)
+    expect(enHtml).toContain('to obtain a long-lived token.')
+    expect(enHtml).not.toContain('换取长期')
+    expect(enHtml).not.toContain('与一次性')
   })
 
   it('renders cli-profile DPoP credential status cleanly', () => {

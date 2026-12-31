@@ -32,6 +32,9 @@ export const OWL_STATUS_CARD_CSS = `
   font-size: 13px;
   line-height: 1.5;
   box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 body[data-ds-dark-theme] .owl-status-card {
@@ -267,7 +270,9 @@ body[data-ds-dark-theme] .owl-status-card {
 }
 
 .owl-btn {
-  padding: 6px 12px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--owl-border);
   background: var(--owl-surface-muted);
@@ -277,6 +282,25 @@ body[data-ds-dark-theme] .owl-status-card {
   font-weight: 500;
   cursor: pointer;
   transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+@media (max-width: 480px) {
+  .owl-card-header {
+    align-items: stretch;
+  }
+
+  .owl-actions {
+    justify-content: stretch;
+  }
+
+  .owl-actions .owl-btn {
+    flex: 1 1 120px;
+  }
+
+  .owl-token-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
 
 .owl-btn:hover:not(:disabled) {
